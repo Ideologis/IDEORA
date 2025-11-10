@@ -1,8 +1,18 @@
 import ChatMessage, { Message } from "@/components/ChatMessage";
 import MessageInput from "@/components/MessageInput";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 export default function ChatScreenRoute() {
   const [messages, setMessage] = useState<Message[]>([]);
@@ -38,35 +48,93 @@ export default function ChatScreenRoute() {
 
   return (
     <LinearGradient
-      colors={["#00D4AA", "#003D44"]}
+      colors={["#E6F0F4", "#F5F6FA"]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 0 }}
       style={{ flex: 1 }}
     >
-      {/* Messages Display Area */}
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        onContentSizeChange={() => {
-          // Auto-scroll when content size changes
-          scrollRef.current?.scrollToEnd({ animated: true });
-        }}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
       >
-        <View style={styles.messagesContainer}>
-          {messages.map((message, index) => (
-            <ChatMessage key={message.id} message={message} index={index} />
-          ))}
-        </View>
-      </ScrollView>
-      <MessageInput onSendMessage={handleSendMessage} disabled={isProcessing} />
+        {/* Messages Display Area */}
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            // Auto-scroll when content size changes
+            scrollRef.current?.scrollToEnd({ animated: true });
+          }}
+        >
+          <View style={styles.header}>
+            <TouchableOpacity
+              style={styles.IconButton}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back" size={40} color="#00000" />
+            </TouchableOpacity>
+            <View style={styles.titleContainer}>
+              <Text style={styles.textTitle}>IDEORA</Text>
+            </View>
+          </View>
+          <View style={styles.messagesContainer}>
+            {messages.map((message, index) => (
+              <ChatMessage key={message.id} message={message} index={index} />
+            ))}
+          </View>
+        </ScrollView>
+        <MessageInput
+          onSendMessage={handleSendMessage}
+          disabled={isProcessing}
+        />
+      </KeyboardAvoidingView>
     </LinearGradient>
   );
 }
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 16,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+  },
+  IconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "rgba(97, 102, 235, 1)",
+    justifyContent: "center",
+    alignItems: "center",
+    // Note: backdropFilter is not supported on React Native, so removing for safety.
+  },
+
+  titleContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderColor: "#6DFFEE",
+    borderWidth: 1,
+    backgroundColor: "rgba(255, 255, 255, 0.10)",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+    // minWidth: 180,
+    justifyContent: "center",
+  },
+  textTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "rgba(97,102,235,1)",
+    letterSpacing: 0.3,
   },
   scrollView: {
     flex: 1,

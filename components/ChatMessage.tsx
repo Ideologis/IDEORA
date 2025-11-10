@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   userBubble: {
-    backgroundColor: "#00D9C5",
+    backgroundColor: "rgba(97,102,235,1)",
   },
   botBubble: {
     backgroundColor: "#1E1E1E",

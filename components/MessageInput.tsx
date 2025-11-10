@@ -1,17 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useRef, useState } from "react";
 
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import {
   Animated,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 
@@ -60,133 +56,87 @@ const MessageInput = ({ onSendMessage, disabled }: MessageInputProps) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.IconButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="arrow-back" size={40} color="#00B8D4" />
-        </TouchableOpacity>
-        <View style={styles.titleContainer}>
-          <Text style={styles.textTitle}>IDEORA</Text>
+      <View style={styles.inputContainer}>
+        <View style={styles.inputBar}>
+          {/* User tap mic  */}
+          <Pressable
+            onPressIn={() => pressIn(micScale)}
+            onPressOut={() => pressOut(micScale)}
+            onPress={handleVoiceToggle}
+            disabled={!isAvailable && !isRecording}
+          >
+            <Animated.View
+              style={[
+                styles.micButton,
+                isRecording && styles.voiceRecording,
+                !isAvailable && !isRecording && styles.micButtonDisabled,
+                { transform: [{ scale: micScale }] },
+              ]}
+            >
+              <Ionicons
+                name={isRecording ? "stop" : "mic-outline"}
+                size={20}
+                color={
+                  !isAvailable && !isRecording
+                    ? "#4A4A4A"
+                    : isRecording
+                    ? "#FF3B30"
+                    : "#8E8E93"
+                }
+                accessibilityLabel={
+                  !isAvailable
+                    ? "Voice recording unavailable (requires development build)"
+                    : isRecording
+                    ? "Stop voice recording"
+                    : "Start voice recording"
+                }
+              />
+            </Animated.View>
+          </Pressable>
+          {/* User typing  */}
+          <TextInput
+            style={styles.textInput}
+            placeholder="Type something.."
+            placeholderTextColor="#A0A0A0"
+            textAlignVertical="center"
+            value={message}
+            onChangeText={setMessage}
+            multiline
+          />
+          {/* Send button (right) */}
+          <Pressable
+            onPressIn={() => pressIn(sendScale)}
+            onPressOut={() => pressOut(sendScale)}
+            onPress={handleSend}
+            disabled={!sendActive || disabled}
+            accessibilityLabel={
+              sendActive && !disabled ? "Send message" : "Send disabled"
+            }
+          >
+            <Animated.View
+              style={[
+                styles.sendButton,
+                sendActive
+                  ? styles.sendButtonActive
+                  : styles.sendButtonInactive,
+                sendActive && styles.sendButtonGlow,
+                { transform: [{ scale: sendScale }] },
+              ]}
+            >
+              <Ionicons name="paper-plane" size={20} color="#FFFFFF" />
+            </Animated.View>
+          </Pressable>
         </View>
       </View>
-
-      {/* Input bar at the bottom */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardView}
-      >
-        <View style={styles.inputContainer}>
-          <View style={styles.inputBar}>
-            {/* User tap mic  */}
-            <Pressable
-              onPressIn={() => pressIn(micScale)}
-              onPressOut={() => pressOut(micScale)}
-              onPress={handleVoiceToggle}
-              disabled={!isAvailable && !isRecording}
-            >
-              <Animated.View
-                style={[
-                  styles.micButton,
-                  isRecording && styles.voiceRecording,
-                  !isAvailable && !isRecording && styles.micButtonDisabled,
-                  { transform: [{ scale: micScale }] },
-                ]}
-              >
-                <Ionicons
-                  name={isRecording ? "stop" : "mic-outline"}
-                  size={20}
-                  color={
-                    !isAvailable && !isRecording
-                      ? "#4A4A4A"
-                      : isRecording
-                      ? "#FF3B30"
-                      : "#8E8E93"
-                  }
-                  accessibilityLabel={
-                    !isAvailable
-                      ? "Voice recording unavailable (requires development build)"
-                      : isRecording
-                      ? "Stop voice recording"
-                      : "Start voice recording"
-                  }
-                />
-              </Animated.View>
-            </Pressable>
-            {/* User typing  */}
-            <TextInput
-              style={styles.textInput}
-              placeholder="Type something.."
-              placeholderTextColor="#A0A0A0"
-              textAlignVertical="center"
-              value={message}
-              onChangeText={setMessage}
-              multiline
-            />
-            {/* Send button (right) */}
-            <Pressable
-              onPressIn={() => pressIn(sendScale)}
-              onPressOut={() => pressOut(sendScale)}
-              onPress={handleSend}
-              disabled={!sendActive || disabled}
-              accessibilityLabel={
-                sendActive && !disabled ? "Send message" : "Send disabled"
-              }
-            >
-              <Animated.View
-                style={[
-                  styles.sendButton,
-                  sendActive
-                    ? styles.sendButtonActive
-                    : styles.sendButtonInactive,
-                  sendActive && styles.sendButtonGlow,
-                  { transform: [{ scale: sendScale }] },
-                ]}
-              >
-                <Ionicons name="paper-plane" size={20} color="#FFFFFF" />
-              </Animated.View>
-            </Pressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    paddingTop: 60,
-    backgroundColor: "#1A1F24",
+    paddingBottom: 0,
   },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 16,
-    paddingHorizontal: 20,
-    marginBottom: 20,
-  },
-  titleContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderColor: "#6DFFEE",
-    borderWidth: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.10)",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-    // minWidth: 180,
-    justifyContent: "center",
-  },
-  textTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "hsla(0, 0.00%, 100.00%, 0.25)",
-    letterSpacing: 0.3,
-  },
+
   IconButton: {
     width: 48,
     height: 48,
@@ -196,14 +146,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     // Note: backdropFilter is not supported on React Native, so removing for safety.
   },
-  keyboardView: {
-    flex: 1,
-    justifyContent: "flex-end",
-    marginBottom: 40,
-  },
   inputContainer: {
     paddingHorizontal: 20,
-    paddingBottom: Platform.OS === "ios" ? 30 : 20,
+    paddingBottom: Platform.OS === "ios" ? 30 : 30,
     paddingTop: 10,
   },
   inputBar: {
