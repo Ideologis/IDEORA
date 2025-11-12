@@ -1,0 +1,29 @@
+# Supabase configuration template
+# Copy this to supabase/config.toml and customize as needed
+
+[project]
+# Your project reference ID (found in your Supabase project URL)
+# Format: xxxxx (the part before .supabase.co)
+# Example: abcdefghijklmnop
+
+[api]
+# Port for local API (default: 54321)
+port = 54321
+
+[functions]
+# Default timeout for Edge Functions (seconds)
+# Default: 60
+timeout = 60
+
+# Example function configuration
+[functions.parse-reminder]
+# Custom timeout for this function (optional)
+timeout = 120
+
+# Environment variables (secrets) are set via:
+# - Supabase Dashboard: Project Settings → Edge Functions → Secrets
+# - CLI: supabase secrets set KEY=value
+
+# Note: Never commit actual API keys or secrets to this file!
+# Use Supabase secrets management instead.
+

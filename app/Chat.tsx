@@ -1,10 +1,12 @@
 import ChatMessage, { Message } from "@/components/ChatMessage";
 import MessageInput from "@/components/MessageInput";
+import { ParsedReminder, useReminderParser } from "@/hooks/useReminderParser";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,10 +21,14 @@ export default function ChatScreenRoute() {
   const [isProcessing, setIsProcessing] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
+  const { parseReminder, isParsing, formatReminderTime, isReminderValid } =
+    useReminderParser();
 
   // Handler to add new user message
-  const handleSendMessage = (messageText: string) => {
+  const handleSendMessage = async (messageText: string) => {
     if (!messageText.trim()) return;
+
+    // Add user message
     const newMessage: Message = {
       id: Date.now().toString(),
       content: messageText,
@@ -32,9 +38,72 @@ export default function ChatScreenRoute() {
     };
     setMessage((prevMessages) => [...prevMessages, newMessage]);
     setIsProcessing(true);
-    // TODO: Add API call to send message and get assistant response
-    // For now, reset processing state immediately since no API call is implemented
-    setIsProcessing(false);
+
+    try {
+      await parseReminder(messageText, {
+        onClarificationNeeded: (clarificationMessage: string) => {
+          // Add bot message asking for clarification
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            content: clarificationMessage,
+            role: "assistant",
+            timestamp: new Date(),
+            status: "sent",
+          };
+          setMessage((prevMessages) => [...prevMessages, botMessage]);
+        },
+        onSuccess: (reminder: ParsedReminder) => {
+          // Validate the reminder is in the future
+          if (!isReminderValid(reminder.datetime)) {
+            const errorMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              content:
+                "⚠️ That time is in the past. Please provide a future date and time.",
+              role: "assistant",
+              timestamp: new Date(),
+              status: "sent",
+            };
+            setMessage((prevMessages) => [...prevMessages, errorMessage]);
+            return;
+          }
+          // Create confirmation message
+          const formattedTime = formatReminderTime(reminder.datetime);
+          const confirmationMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            content: `✅ Reminder created!\n\nTask: ${reminder.task}\nTime: ${formattedTime}\n\nI'll remind you when the time comes.`,
+            role: "assistant",
+            timestamp: new Date(),
+            status: "sent",
+          };
+          setMessage((prev) => [...prev, confirmationMessage]);
+
+          // TODO: Save the reminder to your database/storage
+          console.log("Reminder to save:", reminder);
+        },
+        onError: (error) => {
+          const errorMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            content: `❌ Sorry, I couldn't understand that reminder. Error: ${error}`,
+            role: "assistant",
+            timestamp: new Date(),
+            status: "sent",
+          };
+          setMessage((prev) => [...prev, errorMessage]);
+        },
+      });
+    } catch (error) {
+      console.error("Error processing message:", error);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: "Sorry, something went wrong. Please try again.",
+        role: "assistant",
+        timestamp: new Date(),
+        status: "failed",
+      };
+      setMessage((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   // Auto-scroll to bottom when new messages are added
@@ -85,11 +154,21 @@ export default function ChatScreenRoute() {
             {messages.map((message, index) => (
               <ChatMessage key={message.id} message={message} index={index} />
             ))}
+
+            {/* Processing indicator */}
+            {(isProcessing || isParsing) && (
+              <View style={styles.processingContainer}>
+                <ActivityIndicator size="small" color="#6166EB" />
+                <Text style={styles.processingText}>
+                  {isParsing ? "Parsing reminder..." : "Processing..."}
+                </Text>
+              </View>
+            )}
           </View>
         </ScrollView>
         <MessageInput
           onSendMessage={handleSendMessage}
-          disabled={isProcessing}
+          disabled={isProcessing || isParsing}
         />
       </KeyboardAvoidingView>
     </LinearGradient>
@@ -115,6 +194,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     // Note: backdropFilter is not supported on React Native, so removing for safety.
+  },
+  processingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    gap: 8,
+  },
+  processingText: {
+    fontSize: 14,
+    color: "#6166EB",
+    fontWeight: "500",
   },
 
   titleContainer: {
