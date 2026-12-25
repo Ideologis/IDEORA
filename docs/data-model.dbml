@@ -1,0 +1,166 @@
+Project giftree {
+  database_type: 'PostgreSQL'
+  Note: 'Giftree MVP. Eight tables. Payment status and reveal status are stored separately. Columns marked PRIVATE are message text or sender identity.'
+}
+
+Enum occasion {
+  birthday
+  graduation
+  matriculation
+  friendship
+  christmas
+  valentines
+  farewell
+  end_of_semester
+  congratulations
+  custom
+}
+
+Enum theme {
+  evergreen
+  sunrise
+  midnight
+}
+
+Enum reveal_mode {
+  immediate
+  scheduled
+}
+
+Enum payment_status {
+  unpaid
+  pending
+  successful
+  failed
+  refunded
+}
+
+Enum reveal_status {
+  locked
+  awaiting_schedule
+  ready_to_reveal
+  revealed
+}
+
+Enum gift_category {
+  birthday
+  friendship
+  appreciation
+  graduation
+  achievement
+  celebration
+  mystery
+}
+
+Table profiles {
+  id uuid [pk, note: 'Same value as Supabase auth.users.id']
+  display_name varchar(80) [not null]
+  terms_accepted_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table gift_spaces {
+  id uuid [pk]
+  owner_id uuid [not null, ref: > profiles.id]
+  title varchar(120) [not null]
+  recipient_name varchar(80) [not null]
+  occasion occasion [not null]
+  theme theme [not null]
+  reveal_mode reveal_mode [not null]
+  reveal_at timestamptz [note: 'UTC. Required for scheduled. Empty for immediate.']
+  slug varchar(80) [not null, unique, note: 'Public path /t/{slug}']
+  payment_status payment_status [not null, default: 'unpaid']
+  reveal_status reveal_status [not null, default: 'locked']
+  fee_acknowledged_at timestamptz [not null]
+  accepting_gifts boolean [not null, default: true]
+  is_blocked boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    owner_id [name: 'gift_spaces_owner_id_idx']
+  }
+
+  Note: 'Ready to unlock and Locked and unpaid are calculated from payment_status and reveal_at. They are not stored.'
+}
+
+Table gift_catalogue {
+  id uuid [pk]
+  name varchar(80) [not null]
+  category gift_category [not null]
+  description varchar(280) [not null]
+  artwork_path text [not null]
+  animation_path text
+  is_available boolean [not null, default: true]
+  display_order int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table gifts {
+  id uuid [pk]
+  gift_space_id uuid [not null, ref: > gift_spaces.id]
+  catalogue_id uuid [not null, ref: > gift_catalogue.id]
+  sender_display_name varchar(80) [note: 'PRIVATE sender identity. Null when anonymous.']
+  is_anonymous boolean [not null, default: false]
+  client_request_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (gift_space_id, client_request_id) [unique, name: 'gifts_idempotency_uidx']
+    gift_space_id [name: 'gifts_gift_space_id_idx']
+  }
+}
+
+Table gift_messages {
+  id uuid [pk]
+  gift_id uuid [not null, unique, ref: > gifts.id]
+  body varchar(1000) [not null, note: 'PRIVATE message text.']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table payments {
+  id uuid [pk]
+  gift_space_id uuid [not null, ref: > gift_spaces.id]
+  owner_id uuid [not null, ref: > profiles.id]
+  amount_kobo int [not null, note: 'Server value. MVP is 50000.']
+  currency varchar(3) [not null, default: 'NGN']
+  status payment_status [not null]
+  provider varchar(32) [not null, default: 'paystack']
+  provider_reference varchar(128) [not null, unique]
+  verified_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    gift_space_id [name: 'payments_gift_space_id_idx']
+    (gift_space_id) [unique, name: 'payments_one_success_uidx', note: 'Partial unique index. One successful row per gift space.']
+  }
+}
+
+Table reports {
+  id uuid [pk]
+  gift_space_id uuid [not null, ref: > gift_spaces.id]
+  gift_id uuid [ref: > gifts.id]
+  reason varchar(80) [not null]
+  details varchar(1000) [note: 'Must not copy a private message body.']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    gift_space_id [name: 'reports_gift_space_id_idx']
+  }
+}
+
+Table audit_logs {
+  id uuid [pk]
+  actor_id uuid [ref: > profiles.id]
+  action varchar(80) [not null]
+  entity_type varchar(40) [not null]
+  entity_id uuid [not null]
+  metadata jsonb [not null, default: `{}`, note: 'Must not contain message text or sender identity.']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (entity_type, entity_id) [name: 'audit_logs_entity_idx']
+  }
+}
